@@ -262,7 +262,7 @@ function resetAccountForms() {
     document.querySelectorAll('[data-account-tab]').forEach(tab => tab.classList.toggle('active', tab.dataset.accountTab === 'login'));
     document.querySelector('#loginForm').classList.remove('hidden');
     document.querySelector('#registerForm').classList.add('hidden');
-    document.querySelector('#loginForm').innerHTML = `<label>Correo electrónico<input name="email" type="email" required placeholder="correo@ejemplo.cl"></label><label>Contraseña<input name="password" type="password" required minlength="6"></label><button class="primary-button full" type="submit">Ingresar</button>`;
+    document.querySelector('#loginForm').innerHTML = `<label>Correo electrónico<input name="email" type="email" required placeholder="correo@ejemplo.cl"></label><label>Contraseña<input name="password" type="password" required></label><button class="primary-button full" type="submit">Ingresar</button>`;
     document.querySelector('#registerForm').innerHTML = `<div class="form-grid"><label>RUT<input name="rut" required placeholder="19.655.541-2"></label><label>Nombre<input name="firstName" required placeholder="Anthonny"></label><label>Apellido<input name="lastName" required placeholder="Gueli"></label><label>Correo electrónico<input name="email" type="email" required placeholder="correo@ejemplo.cl"></label><label>Contraseña<input name="password" type="password" required minlength="6"></label></div><button class="primary-button full" type="submit">Crear cuenta</button>`;
     bindAccountForms();
 }
@@ -270,7 +270,7 @@ function bindAccountForms() {
     document.querySelector('#loginForm').onsubmit = e => {
         e.preventDefault();
         const data = Object.fromEntries(new FormData(e.target));
-        if (data.email.trim().toLowerCase() === 'admin@admin.cl' && data.password === 'admin') {
+        if (data.email.trim().toLowerCase() === 'admin@admin.cl' && data.password === '123456') {
             const admin = { id: 'ADM-001', firstName: 'Administrador', lastName: '', email: 'admin@admin.cl', role: 'admin', addresses: [] };
             startSession(admin);
             accountModal.close();
@@ -279,7 +279,7 @@ function bindAccountForms() {
         }
         const users = load('ferreteria_users') || [];
         const user = users.find(u => u.email.toLowerCase() === data.email.trim().toLowerCase() && u.password === data.password);
-        if (!user) return showToast('Correo o contraseña incorrectos');
+        if (!user) return showToast('Contraseña errónea');
         startSession(user);
         accountModal.close();
         showToast(`Bienvenido, ${user.firstName}`)
