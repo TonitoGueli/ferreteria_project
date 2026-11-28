@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f59e0b">
+    <title>Ferretería Central</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <header class="topbar">
+        <a class="brand" href="#" aria-label="Inicio">
+            <span class="brand-mark">FC</span>
+            <span>Ferretería <strong>Central</strong></span>
+        </a>
+        <nav class="nav-actions">
+            <button class="icon-button" id="accountButton" type="button" aria-label="Cuenta">👤 <span
+                    id="accountLabel">Ingresar</span></button>
+            <button class="icon-button cart-button" id="cartButton" type="button" aria-label="Abrir carrito">🛒 <span
+                    id="cartCount">0</span></button>
+        </nav>
+    </header>
+
+    <div class="session-banner" id="sessionBanner">
+        <span id="sessionText">Tu sesión expira pronto</span>
+        <button id="renewSession" type="button">para renovarla haz click acá</button>
+    </div>
+
+    <main>
+        <section class="hero">
+            <div>
+                <p class="eyebrow">Todo para tu próximo proyecto</p>
+                <h1>Las herramientas correctas,<br><span>cuando las necesitas.</span></h1>
+                <p class="hero-copy">Equipamiento, materiales y asesoría para profesionales y proyectos del hogar.</p>
+                <a class="primary-button" href="#catalogo">Ver productos</a>
+            </div>
+            <div class="hero-panel">
+                <div class="tool-visual">🛠️</div>
+                <div class="hero-stat"><strong>+500</strong><span>productos disponibles</span></div>
+            </div>
+        </section>
+
+        <section class="benefits" aria-label="Beneficios">
+            <article><span>🚚</span>
+                <div><strong>Despacho a domicilio</strong><small>En tu región</small></div>
+            </article>
+            <article><span>🏪</span>
+                <div><strong>Retiro en tienda</strong><small>Listo en 24 horas hábiles</small></div>
+            </article>
+            <article><span>🛡️</span>
+                <div><strong>Compra protegida</strong><small>Tu pedido queda registrado</small></div>
+            </article>
+        </section>
+
+        <section class="catalog-section" id="catalogo">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">Explora nuestras familias</p>
+                    <h2>Categorías populares</h2>
+                </div>
+                <label class="search-box"><span>⌕</span><input id="searchInput" type="search"
+                        placeholder="Buscar productos" aria-label="Buscar productos"></label>
+            </div>
+
+            <div class="category-tabs" id="categoryTabs"></div>
+            <div class="product-grid" id="productGrid"></div>
+        </section>
+
+        <section class="store-section">
+            <div>
+                <p class="eyebrow">Visítanos</p>
+                <h2>Nuestra tienda</h2>
+                <p><strong>Ferretería Central</strong><br>Lord Cochrane 347, Santiago Centro</p>
+                <p class="muted">Retiro disponible hasta en 24 horas hábiles.</p>
+                <button class="primary-button" id="allOrdersButton" type="button">Ver registro de ventas</button>
+            </div>
+            <iframe title="Mapa de ubicación de Ferretería Central"
+                src="https://www.google.com/maps?q=Lord+Cochrane+347,+Santiago+Centro,+Chile&output=embed"
+                loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+        </section>
+    </main>
+
+    <aside class="drawer" id="cartDrawer" aria-hidden="true">
+        <div class="drawer-header">
+            <div>
+                <p class="eyebrow">Tu pedido</p>
+                <h2>Carrito de compra</h2>
+            </div><button class="close-button" id="closeCart" type="button">×</button>
+        </div>
+        <div class="cart-items" id="cartItems"></div>
+        <div class="cart-footer" id="cartFooter"></div>
+    </aside>
+    <div class="overlay" id="overlay"></div>
+
+    <dialog id="accountModal">
+        <div class="modal-header">
+            <div>
+                <p class="eyebrow">Mi cuenta</p>
+                <h2 id="accountTitle">Ingresar</h2>
+            </div><button class="close-button" data-close-modal type="button">×</button>
+        </div>
+        <div class="account-tabs"><button type="button" class="active" data-account-tab="login">Ingresar</button><button
+                type="button" data-account-tab="register">Registrarme</button></div>
+        <form id="loginForm" class="modal-form">
+            <label>Correo electrónico<input name="email" type="email" required placeholder="correo@ejemplo.cl"></label>
+            <label>Contraseña<input name="password" type="password" required minlength="6"></label>
+            <button class="primary-button full" type="submit">Ingresar</button>
+        </form>
+        <form id="registerForm" class="modal-form hidden">
+            <div class="form-grid">
+                <label>RUT<input name="rut" required placeholder="19.655.541-2"></label>
+                <label>Nombre<input name="firstName" required placeholder="Anthonny"></label>
+                <label>Apellido<input name="lastName" required placeholder="Gueli"></label>
+                <label>Correo electrónico<input name="email" type="email" required
+                        placeholder="correo@ejemplo.cl"></label>
+                <label>Contraseña<input name="password" type="password" required minlength="6"></label>
+            </div>
+            <button class="primary-button full" type="submit">Crear cuenta</button>
+        </form>
+    </dialog>
+
+    <dialog id="checkoutModal">
+        <div class="modal-header">
+            <div>
+                <p class="eyebrow">Finalizar compra</p>
+                <h2>Entrega del pedido</h2>
+            </div><button class="close-button" data-close-modal type="button">×</button>
+        </div>
+        <form id="checkoutForm" class="modal-form">
+            <fieldset>
+                <legend>¿Cómo quieres recibir tu pedido?</legend>
+                <div class="delivery-options">
+                    <label><input type="radio" name="delivery" value="store" checked><span><strong>Retiro en
+                                tienda</strong><small>Lord Cochrane 347 · hasta 24 h hábiles</small></span></label>
+                    <label><input type="radio" name="delivery" value="home"><span><strong>Despacho a
+                                domicilio</strong><small>Completa tus datos de entrega</small></span></label>
+                </div>
+            </fieldset>
+            <div class="form-grid" id="deliveryFields">
+                <label>RUT<input name="rut" placeholder="19.655.541-2" required></label>
+                <label>Nombre<input name="firstName" placeholder="Anthonny" required></label>
+                <label>Apellido<input name="lastName" placeholder="Gueli" required></label>
+                <label>Correo electrónico<input name="email" type="email" placeholder="correo@ejemplo.cl"
+                        required></label>
+                <label>Región<select name="region" required>
+                        <option value="">Selecciona una región</option>
+                        <option>Región Metropolitana</option>
+                        <option>Región de Valparaíso</option>
+                        <option>Región del Biobío</option>
+                        <option>Otra región</option>
+                    </select></label>
+                <label>Comuna<input name="commune" placeholder="Santiago" required></label>
+                <label>Dirección (calle)<input name="street" placeholder="Lord Cochrane" required></label>
+                <label>Tipo de vivienda<select name="housingType" id="housingType" required>
+                        <option value="">Selecciona</option>
+                        <option value="Casa">Casa</option>
+                        <option value="Departamento">Departamento</option>
+                    </select></label>
+                <label id="houseNumberField">Número de casa<input name="houseNumber" placeholder="347"></label>
+                <label id="departmentNumberField" class="hidden">Número de departamento<input name="departmentNumber"
+                        placeholder="812"></label>
+            </div>
+            <div class="checkout-summary" id="checkoutSummary"></div>
+            <button class="primary-button full" type="submit">Confirmar compra</button>
+        </form>
+    </dialog>
+
+    <dialog id="ordersModal">
+        <div class="modal-header">
+            <div>
+                <p class="eyebrow">Registro local</p>
+                <h2>Ventas cursadas</h2>
+            </div><button class="close-button" data-close-modal type="button">×</button>
+        </div>
+        <div class="orders-table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Pedido</th>
+                        <th>Cliente</th>
+                        <th>Entrega</th>
+                        <th>Total</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody id="ordersTable"></tbody>
+            </table>
+        </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status"></div>
+    <script type="module" src="app.js"></script>
+</body>
+
+</html>
