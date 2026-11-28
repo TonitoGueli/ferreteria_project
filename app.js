@@ -89,17 +89,7 @@ function openAccount() {
             <div class="account-summary"><strong>Administrador</strong><small>${user.email}</small></div>
             <div class="profile-actions account-actions"><button type="button" class="primary-button" id="adminViewSales">Ver registro de ventas</button><button type="button" class="add-button" id="logoutButton">Cerrar sesión</button></div>`;
         document.querySelector('#adminViewSales').onclick = () => { accountModal.close(); openOrders(user) };
-        document.querySelector('#logoutButton').onclick = () => {
-            localStorage.removeItem('ferreteria_session');
-            localStorage.removeItem('ferreteria_session_activity');
-            clearInterval(sessionInterval);
-            sessionExpires = 0;
-            els.sessionBanner.classList.remove('visible');
-            updateAdminHeader();
-            document.querySelector('#accountLabel').textContent = 'Ingresar';
-            accountModal.close();
-            showToast('Sesión cerrada');
-        };
+        document.querySelector('#logoutButton').onclick = logoutSession;
     } else if (user) {
         document.querySelector('.account-tabs').classList.add('hidden');
         document.querySelector('#registerForm').classList.add('hidden');
@@ -245,17 +235,7 @@ function bindProfileActions(initialUser) {
     };
 
     document.querySelector('#viewSales').onclick = () => { accountModal.close(); openOrders(user) };
-    document.querySelector('#logoutButton').onclick = () => {
-        localStorage.removeItem('ferreteria_session');
-        localStorage.removeItem('ferreteria_session_activity');
-        clearInterval(sessionInterval);
-        sessionExpires = 0;
-        els.sessionBanner.classList.remove('visible');
-        updateAdminHeader();
-        document.querySelector('#accountLabel').textContent = 'Ingresar';
-        accountModal.close();
-        showToast('Sesión cerrada');
-    };
+    document.querySelector('#logoutButton').onclick = logoutSession;
 }
 function resetAccountForms() {
     document.querySelector('.account-tabs').classList.remove('hidden');
@@ -303,8 +283,11 @@ function startSession(user) {
     save('ferreteria_session', user);
     document.querySelector('#accountLabel').textContent = user.firstName || 'Mi cuenta';
     updateAdminHeader();
+    updateHeaderLogout();
     restartSessionTimer();
 }
+
+document.querySelector('#headerLogoutButton').onclick = logoutSession;
 
 function openCheckout() {
     if (!state.cart.length) return;
@@ -536,3 +519,25 @@ document.querySelector('#adminOrdersButton').onclick = () => {
 };
 
 updateAdminHeader();
+updateHeaderLogout();
+
+function logoutSession() {
+    localStorage.removeItem('ferreteria_session');
+    localStorage.removeItem('ferreteria_session_activity');
+    clearInterval(sessionInterval);
+    sessionExpires = 0;
+    els.sessionBanner.classList.remove('visible');
+    els.renewButton.classList.add('hidden');
+    updateAdminHeader();
+    updateHeaderLogout();
+    document.querySelector('#accountLabel').textContent = 'Ingresar';
+    if (accountModal.open) accountModal.close();
+    showToast('Sesión cerrada');
+}
+
+function updateHeaderLogout() {
+    const button = document.querySelector('#headerLogoutButton');
+    const user = currentUser();
+    if (!button) return;
+    button.classList.toggle('hidden', !user || isAdmin(user));
+}

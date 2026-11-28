@@ -785,6 +785,17 @@ fieldset {
     padding-top: 16px
 }
 
+.header-logout {
+    border: 1px solid #dc3545 !important;
+    color: #dc3545;
+    background: white !important
+}
+
+.header-logout:hover {
+    background: #dc3545 !important;
+    color: white !important
+}
+
 @media(max-width:900px) {
     .hero {
         grid-template-columns: 1fr
