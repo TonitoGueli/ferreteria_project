@@ -128,7 +128,10 @@ function openAccount() {
     } else {
         resetAccountForms();
     }
-    accountModal.showModal();
+    updateHeaderLogout();
+    if (!accountModal.open) {
+        accountModal.showModal();
+    }
 }
 
 function syncCurrentUser(updatedUser) {
@@ -464,7 +467,7 @@ function updateSession() {
 }
 
 els.search.oninput = e => { state.search = e.target.value; renderProducts() };
-document.querySelector('#cartButton').onclick = openCart; document.querySelector('#closeCart').onclick = closeCart; els.overlay.onclick = closeCart; document.querySelector('#accountButton').onclick = openAccount; document.querySelector('#renewSession').onclick = restartSessionTimer;
+document.querySelector('#cartButton').onclick = openCart; document.querySelector('#closeCart').onclick = closeCart; els.overlay.onclick = closeCart; document.querySelector('#accountButton').addEventListener('click', openAccount); document.querySelector('#renewSession').onclick = restartSessionTimer;
 document.querySelectorAll('[data-close-modal]').forEach(b => b.onclick = () => b.closest('dialog').close());
 document.querySelectorAll('[data-account-tab]').forEach(b => b.onclick = () => { document.querySelectorAll('[data-account-tab]').forEach(x => x.classList.remove('active')); b.classList.add('active'); document.querySelector('#loginForm').classList.toggle('hidden', b.dataset.accountTab === 'register'); document.querySelector('#registerForm').classList.toggle('hidden', b.dataset.accountTab === 'login') });
 document.querySelectorAll('input[name="delivery"]').forEach(r => r.onchange = updateDeliveryFields); document.querySelector('#housingType').onchange = updateDeliveryFields;
