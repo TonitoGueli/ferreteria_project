@@ -71,11 +71,36 @@ const accountModal = document.querySelector('#accountModal');
 const checkoutModal = document.querySelector('#checkoutModal');
 const ordersModal = document.querySelector('#ordersModal');
 function currentUser() { return load('ferreteria_session') }
+function isAdmin(user = currentUser()) { return user?.role === 'admin' && user.email === 'admin@admin.cl' }
+function updateAdminHeader() {
+    const button = document.querySelector('#adminOrdersButton');
+    if (!button) return;
+    button.classList.toggle('hidden', !isAdmin());
+}
 function openAccount() {
     const user = currentUser();
     document.querySelector('#accountTitle').textContent = user ? `Hola, ${user.firstName || 'usuario'}` : 'Ingresar';
 
-    if (user) {
+    if (isAdmin(user)) {
+        document.querySelector('.account-tabs').classList.add('hidden');
+        document.querySelector('#registerForm').classList.add('hidden');
+        document.querySelector('#loginForm').classList.remove('hidden');
+        document.querySelector('#loginForm').innerHTML = `
+            <div class="account-summary"><strong>Administrador</strong><small>${user.email}</small></div>
+            <div class="profile-actions account-actions"><button type="button" class="primary-button" id="adminViewSales">Ver registro de ventas</button><button type="button" class="add-button" id="logoutButton">Cerrar sesión</button></div>`;
+        document.querySelector('#adminViewSales').onclick = () => { accountModal.close(); openOrders(user) };
+        document.querySelector('#logoutButton').onclick = () => {
+            localStorage.removeItem('ferreteria_session');
+            localStorage.removeItem('ferreteria_session_activity');
+            clearInterval(sessionInterval);
+            sessionExpires = 0;
+            els.sessionBanner.classList.remove('visible');
+            updateAdminHeader();
+            document.querySelector('#accountLabel').textContent = 'Ingresar';
+            accountModal.close();
+            showToast('Sesión cerrada');
+        };
+    } else if (user) {
         document.querySelector('.account-tabs').classList.add('hidden');
         document.querySelector('#registerForm').classList.add('hidden');
 
@@ -196,7 +221,6 @@ function bindProfileActions(initialUser) {
     };
 
     addressForm.onsubmit = event => {
-        event.preventEventDefault?.();
         event.preventDefault();
         const data = Object.fromEntries(new FormData(addressForm));
         const address = {
@@ -227,6 +251,7 @@ function bindProfileActions(initialUser) {
         clearInterval(sessionInterval);
         sessionExpires = 0;
         els.sessionBanner.classList.remove('visible');
+        updateAdminHeader();
         document.querySelector('#accountLabel').textContent = 'Ingresar';
         accountModal.close();
         showToast('Sesión cerrada');
@@ -242,7 +267,23 @@ function resetAccountForms() {
     bindAccountForms();
 }
 function bindAccountForms() {
-    document.querySelector('#loginForm').onsubmit = e => { e.preventDefault(); const data = Object.fromEntries(new FormData(e.target)); const users = load('ferreteria_users') || []; const user = users.find(u => u.email.toLowerCase() === data.email.trim().toLowerCase() && u.password === data.password); if (!user) return showToast('Correo o contraseña incorrectos'); startSession(user); accountModal.close(); showToast(`Bienvenido, ${user.firstName}`) };
+    document.querySelector('#loginForm').onsubmit = e => {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(e.target));
+        if (data.email.trim().toLowerCase() === 'admin@admin.cl' && data.password === 'admin') {
+            const admin = { id: 'ADM-001', firstName: 'Administrador', lastName: '', email: 'admin@admin.cl', role: 'admin', addresses: [] };
+            startSession(admin);
+            accountModal.close();
+            showToast('Sesión administrativa iniciada');
+            return;
+        }
+        const users = load('ferreteria_users') || [];
+        const user = users.find(u => u.email.toLowerCase() === data.email.trim().toLowerCase() && u.password === data.password);
+        if (!user) return showToast('Correo o contraseña incorrectos');
+        startSession(user);
+        accountModal.close();
+        showToast(`Bienvenido, ${user.firstName}`)
+    };
     document.querySelector('#registerForm').onsubmit = e => {
         e.preventDefault();
         const data = Object.fromEntries(new FormData(e.target));
@@ -258,7 +299,12 @@ function bindAccountForms() {
     };
 }
 
-function startSession(user) { save('ferreteria_session', user); document.querySelector('#accountLabel').textContent = user.firstName || 'Mi cuenta'; restartSessionTimer() }
+function startSession(user) {
+    save('ferreteria_session', user);
+    document.querySelector('#accountLabel').textContent = user.firstName || 'Mi cuenta';
+    updateAdminHeader();
+    restartSessionTimer();
+}
 
 function openCheckout() {
     if (!state.cart.length) return;
@@ -364,7 +410,17 @@ document.querySelector('#checkoutForm').onsubmit = e => {
     showToast(`Compra confirmada · ${sale.id}`);
 };
 
-function openOrders(user) { const sales = (load('ferreteria_sales') || []).filter(s => !user || s.userId === user.id || s.customer.email === user.email); document.querySelector('#ordersTable').innerHTML = sales.length ? sales.map(s => `<tr><td>${s.id}<br><small>${s.cartId}</small></td><td>${s.customer.firstName} ${s.customer.lastName}</td><td>${s.delivery}</td><td>${money(s.total)}</td><td>${s.status}</td></tr>`).join('') : '<tr><td colspan="5">No hay ventas registradas.</td></tr>'; ordersModal.showModal() }
+function openOrders(user) {
+    if (!user) return;
+    const allSales = load('ferreteria_sales') || [];
+    const sales = isAdmin(user)
+        ? allSales
+        : allSales.filter(s => s.userId === user.id || s.customer.email === user.email);
+    document.querySelector('#ordersTable').innerHTML = sales.length
+        ? sales.map(s => `<tr><td>${s.id}<br><small>${s.cartId}</small></td><td>${s.customer.firstName} ${s.customer.lastName}</td><td>${s.delivery}</td><td>${money(s.total)}</td><td>${s.status}</td></tr>`).join('')
+        : '<tr><td colspan="5">No hay ventas registradas.</td></tr>';
+    ordersModal.showModal();
+}
 
 // Sesión persistente de 10 minutos; renovación disponible durante los últimos 2 minutos.
 let sessionExpires = 0;
@@ -412,7 +468,7 @@ document.querySelector('#cartButton').onclick = openCart; document.querySelector
 document.querySelectorAll('[data-close-modal]').forEach(b => b.onclick = () => b.closest('dialog').close());
 document.querySelectorAll('[data-account-tab]').forEach(b => b.onclick = () => { document.querySelectorAll('[data-account-tab]').forEach(x => x.classList.remove('active')); b.classList.add('active'); document.querySelector('#loginForm').classList.toggle('hidden', b.dataset.accountTab === 'register'); document.querySelector('#registerForm').classList.toggle('hidden', b.dataset.accountTab === 'login') });
 document.querySelectorAll('input[name="delivery"]').forEach(r => r.onchange = updateDeliveryFields); document.querySelector('#housingType').onchange = updateDeliveryFields;
-document.querySelector('#allOrdersButton').onclick = () => openOrders();
+document.querySelector('#allOrdersButton')?.remove();
 
 // Inicialización de cuenta y sesión
 const savedUser = currentUser();
@@ -456,3 +512,10 @@ function validateRut(rut) {
     const expected = remainder === 11 ? '0' : remainder === 10 ? 'k' : String(remainder);
     return digit === expected;
 }
+
+document.querySelector('#adminOrdersButton').onclick = () => {
+    const user = currentUser();
+    if (isAdmin(user)) openOrders(user);
+};
+
+updateAdminHeader();
