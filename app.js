@@ -30,7 +30,7 @@ function uuid() { return (crypto.randomUUID ? crypto.randomUUID() : String(Date.
 const els = {
     grid: document.querySelector('#productGrid'), tabs: document.querySelector('#categoryTabs'), search: document.querySelector('#searchInput'),
     cartDrawer: document.querySelector('#cartDrawer'), overlay: document.querySelector('#overlay'), cartItems: document.querySelector('#cartItems'), cartFooter: document.querySelector('#cartFooter'), cartCount: document.querySelector('#cartCount'),
-    toast: document.querySelector('#toast'), sessionBanner: document.querySelector('#sessionBanner'), sessionText: document.querySelector('#sessionText')
+    toast: document.querySelector('#toast'), sessionBanner: document.querySelector('#sessionBanner'), sessionText: document.querySelector('#sessionText'), renewButton: document.querySelector('#renewSession')
 };
 
 function renderCategories() {
@@ -427,25 +427,40 @@ let sessionExpires = 0;
 let sessionInterval;
 
 function restartSessionTimer() {
-    if (!currentUser()) return;
+    if (!currentUser()) {
+        clearInterval(sessionInterval);
+        sessionExpires = 0;
+        els.sessionBanner.classList.remove('visible');
+        els.renewButton.classList.add('hidden');
+        return;
+    }
     sessionExpires = Date.now() + 10 * 60 * 1000;
     save('ferreteria_session_activity', sessionExpires);
     clearInterval(sessionInterval);
     sessionInterval = setInterval(updateSession, 1000);
+    els.renewButton.classList.add('hidden');
     els.sessionBanner.classList.add('visible');
     updateSession();
 }
 
 function updateSession() {
-    if (!sessionExpires || !currentUser()) return;
-    const remaining = sessionExpires - Date.now();
+    if (!sessionExpires || !currentUser()) {
+        clearInterval(sessionInterval);
+        sessionExpires = 0;
+        els.sessionBanner.classList.remove('visible');
+        els.renewButton.classList.add('hidden');
+        return;
+    }
 
+    const remaining = sessionExpires - Date.now();
     if (remaining <= 0) {
         clearInterval(sessionInterval);
         sessionExpires = 0;
         localStorage.removeItem('ferreteria_session');
         localStorage.removeItem('ferreteria_session_activity');
         els.sessionBanner.classList.remove('visible');
+        els.renewButton.classList.add('hidden');
+        updateAdminHeader();
         document.querySelector('#accountLabel').textContent = 'Ingresar';
         showToast('Tu sesión ha expirado');
         return;
@@ -457,9 +472,11 @@ function updateSession() {
     els.sessionBanner.classList.add('visible');
 
     if (remaining <= 2 * 60 * 1000) {
-        els.sessionText.textContent = `Tu sesión expirará en ${minutes}:${remainder}... para renovarla haz click acá`;
+        els.sessionText.textContent = `Tu sesión expirará en ${minutes}:${remainder}`;
+        els.renewButton.classList.remove('hidden');
     } else {
         els.sessionText.textContent = `Sesión activa · tiempo restante: ${minutes}:${remainder}`;
+        els.renewButton.classList.add('hidden');
     }
 }
 
@@ -470,25 +487,25 @@ document.querySelectorAll('[data-account-tab]').forEach(b => b.onclick = () => {
 document.querySelectorAll('input[name="delivery"]').forEach(r => r.onchange = updateDeliveryFields); document.querySelector('#housingType').onchange = updateDeliveryFields;
 document.querySelector('#allOrdersButton')?.remove();
 
-// Inicialización de cuenta y sesión
+// Inicialización estricta de cuenta y sesión
 const savedUser = currentUser();
 const savedExpiry = load('ferreteria_session_activity');
+clearInterval(sessionInterval);
+sessionExpires = 0;
 els.sessionBanner.classList.remove('visible');
+els.renewButton.classList.add('hidden');
 
-if (savedUser) {
+if (savedUser && savedExpiry && Number(savedExpiry) > Date.now()) {
     document.querySelector('#accountLabel').textContent = savedUser.firstName || 'Mi cuenta';
-    if (savedExpiry && Number(savedExpiry) > Date.now()) {
-        sessionExpires = Number(savedExpiry);
-        clearInterval(sessionInterval);
-        sessionInterval = setInterval(updateSession, 1000);
-        els.sessionBanner.classList.add('visible');
-        updateSession();
-    } else {
-        restartSessionTimer();
-    }
+    sessionExpires = Number(savedExpiry);
+    sessionInterval = setInterval(updateSession, 1000);
+    updateSession();
 } else {
-    sessionExpires = 0;
+    if (savedUser) {
+        localStorage.removeItem('ferreteria_session');
+    }
     localStorage.removeItem('ferreteria_session_activity');
+    document.querySelector('#accountLabel').textContent = 'Ingresar';
 }
 
 bindAccountForms();
