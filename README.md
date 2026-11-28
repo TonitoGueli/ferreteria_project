@@ -1,6 +1,6 @@
-# Ferretería Central
+# Ferreteria Agente Molina
 
-Aplicación web estática de comercio para una ferretería chilena. Funciona directamente en el navegador y persiste los datos en `localStorage`.
+Aplicación web estática de comercio para Ferreteria Agente Molina. Funciona directamente en el navegador y persiste datos de demostración en `localStorage`.
 
 ## Características
 

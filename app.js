@@ -74,9 +74,163 @@ function currentUser() { return load('ferreteria_session') }
 function openAccount() {
     const user = currentUser();
     document.querySelector('#accountTitle').textContent = user ? `Hola, ${user.firstName || 'usuario'}` : 'Ingresar';
-    if (user) { document.querySelector('#loginForm').innerHTML = `<p>Sesión iniciada como <strong>${user.email}</strong></p><button type="button" class="primary-button full" id="viewSales">Ver mis ventas</button><button type="button" class="add-button" id="logoutButton" style="margin-top:8px">Cerrar sesión</button>`; document.querySelector('#registerForm').classList.add('hidden'); document.querySelector('.account-tabs').classList.add('hidden'); document.querySelector('#viewSales').onclick = () => { accountModal.close(); openOrders(user) }; document.querySelector('#logoutButton').onclick = () => { localStorage.removeItem('ferreteria_session'); localStorage.removeItem('ferreteria_session_activity'); clearInterval(sessionInterval); sessionExpires = 0; els.sessionBanner.classList.remove('visible'); document.querySelector('#accountLabel').textContent = 'Ingresar'; accountModal.close(); showToast('Sesión cerrada') } }
-    else { resetAccountForms(); }
+
+    if (user) {
+        document.querySelector('.account-tabs').classList.add('hidden');
+        document.querySelector('#registerForm').classList.add('hidden');
+
+        if (!Array.isArray(user.addresses)) {
+            user.addresses = user.address ? [{ id: 'ADR-' + uuid().slice(0, 8).toUpperCase(), ...user.address }] : [];
+        }
+
+        document.querySelector('#loginForm').classList.remove('hidden');
+        document.querySelector('#loginForm').innerHTML = `
+            <div class="account-summary"><strong>${user.firstName} ${user.lastName}</strong><small>RUT: ${user.rut} · Datos personales no editables</small></div>
+            <form id="emailForm" class="profile-section">
+                <h3>Correo electrónico</h3>
+                <label>Correo electrónico<input name="email" type="email" value="${user.email}" required></label>
+                <button class="primary-button" type="submit">Guardar correo</button>
+            </form>
+            <section class="profile-section">
+                <div class="profile-section-heading"><h3>Mis direcciones</h3><button type="button" id="addAddressButton" class="add-button compact">Agregar dirección</button></div>
+                <div id="addressList"></div>
+                <form id="addressForm" class="hidden">
+                    <input type="hidden" name="addressId">
+                    <div class="form-grid">
+                        <label>Región<select name="region" required><option value="">Selecciona una región</option><option>Región Metropolitana</option><option>Región de Valparaíso</option><option>Región del Biobío</option><option>Otra región</option></select></label>
+                        <label>Comuna<input name="commune" required placeholder="Santiago"></label>
+                        <label>Dirección (calle)<input name="street" required placeholder="Lord Cochrane"></label>
+                        <label>Tipo de vivienda<select name="housingType" required><option value="">Selecciona</option><option value="Casa">Casa</option><option value="Departamento">Departamento</option></select></label>
+                        <label id="profileHouseField">Número de casa<input name="houseNumber" placeholder="347"></label>
+                        <label id="profileDepartmentField" class="hidden">Número de departamento<input name="departmentNumber" placeholder="812"></label>
+                    </div>
+                    <div class="profile-actions"><button type="submit" class="primary-button">Guardar dirección</button><button type="button" id="cancelAddressButton" class="add-button">Cancelar</button></div>
+                </form>
+            </section>
+            <div class="profile-actions account-actions"><button type="button" class="primary-button" id="viewSales">Ver mis ventas</button><button type="button" class="add-button" id="logoutButton">Cerrar sesión</button></div>`;
+
+        bindProfileActions(user);
+    } else {
+        resetAccountForms();
+    }
     accountModal.showModal();
+}
+
+function syncCurrentUser(updatedUser) {
+    const users = load('ferreteria_users') || [];
+    const index = users.findIndex(user => user.id === updatedUser.id);
+    if (index >= 0) users[index] = updatedUser;
+    save('ferreteria_users', users);
+    save('ferreteria_session', updatedUser);
+}
+
+function renderAddressList(user) {
+    const container = document.querySelector('#addressList');
+    if (!container) return;
+    if (!user.addresses.length) {
+        container.innerHTML = '<p class="muted">Aún no tienes direcciones guardadas.</p>';
+        return;
+    }
+    container.innerHTML = user.addresses.map(address => {
+        const number = address.housingType === 'Casa' ? address.houseNumber : address.departmentNumber;
+        return `<article class="address-card"><div><strong>${address.street} ${number || ''}</strong><small>${address.commune}, ${address.region} · ${address.housingType}</small></div><div class="address-actions"><button type="button" data-edit-address="${address.id}">Editar</button><button type="button" data-delete-address="${address.id}">Eliminar</button></div></article>`;
+    }).join('');
+}
+
+function bindProfileActions(initialUser) {
+    let user = currentUser() || initialUser;
+    renderAddressList(user);
+
+    document.querySelector('#emailForm').onsubmit = event => {
+        event.preventDefault();
+        const email = new FormData(event.target).get('email').trim().toLowerCase();
+        const users = load('ferreteria_users') || [];
+        if (users.some(item => item.id !== user.id && item.email.toLowerCase() === email)) return showToast('Ese correo ya está registrado');
+        user = { ...user, email };
+        syncCurrentUser(user);
+        showToast('Correo actualizado');
+    };
+
+    const addressForm = document.querySelector('#addressForm');
+    const housingSelect = addressForm.elements.housingType;
+    function updateAddressNumberFields() {
+        const housing = housingSelect.value;
+        document.querySelector('#profileHouseField').classList.toggle('hidden', housing !== 'Casa');
+        document.querySelector('#profileDepartmentField').classList.toggle('hidden', housing !== 'Departamento');
+        addressForm.elements.houseNumber.required = housing === 'Casa';
+        addressForm.elements.departmentNumber.required = housing === 'Departamento';
+    }
+    housingSelect.onchange = updateAddressNumberFields;
+
+    document.querySelector('#addAddressButton').onclick = () => {
+        addressForm.reset();
+        addressForm.elements.addressId.value = '';
+        updateAddressNumberFields();
+        addressForm.classList.remove('hidden');
+    };
+
+    document.querySelector('#cancelAddressButton').onclick = () => addressForm.classList.add('hidden');
+
+    document.querySelector('#addressList').onclick = event => {
+        const editId = event.target.dataset.editAddress;
+        const deleteId = event.target.dataset.deleteAddress;
+        if (editId) {
+            const address = user.addresses.find(item => item.id === editId);
+            if (!address) return;
+            addressForm.elements.addressId.value = address.id;
+            addressForm.elements.region.value = address.region || '';
+            addressForm.elements.commune.value = address.commune || '';
+            addressForm.elements.street.value = address.street || '';
+            addressForm.elements.housingType.value = address.housingType || '';
+            addressForm.elements.houseNumber.value = address.houseNumber || '';
+            addressForm.elements.departmentNumber.value = address.departmentNumber || '';
+            updateAddressNumberFields();
+            addressForm.classList.remove('hidden');
+        }
+        if (deleteId) {
+            user = { ...user, addresses: user.addresses.filter(item => item.id !== deleteId) };
+            syncCurrentUser(user);
+            renderAddressList(user);
+            showToast('Dirección eliminada');
+        }
+    };
+
+    addressForm.onsubmit = event => {
+        event.preventEventDefault?.();
+        event.preventDefault();
+        const data = Object.fromEntries(new FormData(addressForm));
+        const address = {
+            id: data.addressId || 'ADR-' + uuid().slice(0, 8).toUpperCase(),
+            region: data.region,
+            commune: data.commune,
+            street: data.street,
+            housingType: data.housingType,
+            houseNumber: data.housingType === 'Casa' ? data.houseNumber : null,
+            departmentNumber: data.housingType === 'Departamento' ? data.departmentNumber : null
+        };
+        const addresses = user.addresses || [];
+        const index = addresses.findIndex(item => item.id === address.id);
+        if (index >= 0) addresses[index] = address;
+        else addresses.push(address);
+        user = { ...user, addresses: [...addresses], address };
+        syncCurrentUser(user);
+        renderAddressList(user);
+        addressForm.reset();
+        addressForm.classList.add('hidden');
+        showToast(index >= 0 ? 'Dirección actualizada' : 'Dirección agregada');
+    };
+
+    document.querySelector('#viewSales').onclick = () => { accountModal.close(); openOrders(user) };
+    document.querySelector('#logoutButton').onclick = () => {
+        localStorage.removeItem('ferreteria_session');
+        localStorage.removeItem('ferreteria_session_activity');
+        clearInterval(sessionInterval);
+        sessionExpires = 0;
+        els.sessionBanner.classList.remove('visible');
+        document.querySelector('#accountLabel').textContent = 'Ingresar';
+        accountModal.close();
+        showToast('Sesión cerrada');
+    };
 }
 function resetAccountForms() {
     document.querySelector('.account-tabs').classList.remove('hidden');
@@ -88,14 +242,14 @@ function resetAccountForms() {
     bindAccountForms();
 }
 function bindAccountForms() {
-    document.querySelector('#loginForm').onsubmit = e => { e.preventDefault(); const data = Object.fromEntries(new FormData(e.target)); const users = load('ferreteria_users') || []; const user = users.find(u => u.email === data.email && u.password === data.password); if (!user) return showToast('Correo o contraseña incorrectos'); startSession(user); accountModal.close(); showToast(`Bienvenido, ${user.firstName}`) };
+    document.querySelector('#loginForm').onsubmit = e => { e.preventDefault(); const data = Object.fromEntries(new FormData(e.target)); const users = load('ferreteria_users') || []; const user = users.find(u => u.email.toLowerCase() === data.email.trim().toLowerCase() && u.password === data.password); if (!user) return showToast('Correo o contraseña incorrectos'); startSession(user); accountModal.close(); showToast(`Bienvenido, ${user.firstName}`) };
     document.querySelector('#registerForm').onsubmit = e => {
         e.preventDefault();
         const data = Object.fromEntries(new FormData(e.target));
         if (!validateRut(data.rut)) return showToast('Ingresa un RUT válido, por ejemplo 19.655.541-2');
         const users = load('ferreteria_users') || [];
         if (users.some(u => u.email.toLowerCase() === data.email.toLowerCase())) return showToast('Este correo ya está registrado');
-        const user = { id: 'USR-' + uuid().slice(0, 8).toUpperCase(), rut: data.rut, firstName: data.firstName, lastName: data.lastName, email: data.email, password: data.password, address: null };
+        const user = { id: 'USR-' + uuid().slice(0, 8).toUpperCase(), rut: data.rut, firstName: data.firstName, lastName: data.lastName, email: data.email.toLowerCase(), password: data.password, address: null, addresses: [] };
         users.push(user);
         save('ferreteria_users', users);
         startSession(user);
@@ -109,7 +263,33 @@ function startSession(user) { save('ferreteria_session', user); document.querySe
 function openCheckout() {
     if (!state.cart.length) return;
     closeCart(); const form = document.querySelector('#checkoutForm');
-    const user = currentUser(); if (user) { for (const key of ['rut', 'firstName', 'lastName', 'email']) if (form.elements[key]) form.elements[key].value = user[key] || '' }
+    const user = currentUser();
+    if (user) {
+        for (const key of ['rut', 'firstName', 'lastName', 'email']) if (form.elements[key]) form.elements[key].value = user[key] || '';
+        const existingSelector = form.querySelector('#savedAddressSelector');
+        if (existingSelector) existingSelector.remove();
+        const addresses = Array.isArray(user.addresses) ? user.addresses : [];
+        if (addresses.length) {
+            const regionLabel = form.querySelector('select[name="region"]')?.closest('label');
+            if (regionLabel) {
+                const wrapper = document.createElement('label');
+                wrapper.id = 'savedAddressSelector';
+                wrapper.innerHTML = `Usar dirección guardada<select name="savedAddress"><option value="">Selecciona una dirección</option>${addresses.map(address => `<option value="${address.id}">${address.street} ${address.houseNumber || address.departmentNumber || ''}, ${address.commune}</option>`).join('')}</select>`;
+                regionLabel.before(wrapper);
+                wrapper.querySelector('select').onchange = event => {
+                    const address = addresses.find(item => item.id === event.target.value);
+                    if (!address) return;
+                    form.elements.region.value = address.region;
+                    form.elements.commune.value = address.commune;
+                    form.elements.street.value = address.street;
+                    form.elements.housingType.value = address.housingType;
+                    form.elements.houseNumber.value = address.houseNumber || '';
+                    form.elements.departmentNumber.value = address.departmentNumber || '';
+                    updateDeliveryFields();
+                };
+            }
+        }
+    }
     document.querySelector('#checkoutSummary').innerHTML = `<span>${state.cart.reduce((n, p) => n + p.quantity, 0)} productos</span><strong>${money(cartTotal())}</strong>`;
     updateDeliveryFields(); checkoutModal.showModal();
 }
@@ -191,19 +371,22 @@ let sessionExpires = 0;
 let sessionInterval;
 
 function restartSessionTimer() {
+    if (!currentUser()) return;
     sessionExpires = Date.now() + 10 * 60 * 1000;
     save('ferreteria_session_activity', sessionExpires);
-    els.sessionBanner.classList.remove('visible');
     clearInterval(sessionInterval);
     sessionInterval = setInterval(updateSession, 1000);
+    els.sessionBanner.classList.add('visible');
+    updateSession();
 }
 
 function updateSession() {
-    if (!sessionExpires) return;
+    if (!sessionExpires || !currentUser()) return;
     const remaining = sessionExpires - Date.now();
 
     if (remaining <= 0) {
         clearInterval(sessionInterval);
+        sessionExpires = 0;
         localStorage.removeItem('ferreteria_session');
         localStorage.removeItem('ferreteria_session_activity');
         els.sessionBanner.classList.remove('visible');
@@ -212,14 +395,15 @@ function updateSession() {
         return;
     }
 
+    const seconds = Math.ceil(remaining / 1000);
+    const minutes = Math.floor(seconds / 60);
+    const remainder = String(seconds % 60).padStart(2, '0');
+    els.sessionBanner.classList.add('visible');
+
     if (remaining <= 2 * 60 * 1000) {
-        const seconds = Math.ceil(remaining / 1000);
-        const minutes = Math.floor(seconds / 60);
-        const remainder = String(seconds % 60).padStart(2, '0');
-        els.sessionBanner.classList.add('visible');
         els.sessionText.textContent = `Tu sesión expirará en ${minutes}:${remainder}... para renovarla haz click acá`;
     } else {
-        els.sessionBanner.classList.remove('visible');
+        els.sessionText.textContent = `Sesión activa · tiempo restante: ${minutes}:${remainder}`;
     }
 }
 
@@ -233,21 +417,29 @@ document.querySelector('#allOrdersButton').onclick = () => openOrders();
 // Inicialización de cuenta y sesión
 const savedUser = currentUser();
 const savedExpiry = load('ferreteria_session_activity');
+els.sessionBanner.classList.remove('visible');
+
 if (savedUser) {
     document.querySelector('#accountLabel').textContent = savedUser.firstName || 'Mi cuenta';
-}
-if (savedExpiry && Number(savedExpiry) > Date.now()) {
-    sessionExpires = Number(savedExpiry);
-    clearInterval(sessionInterval);
-    sessionInterval = setInterval(updateSession, 1000);
+    if (savedExpiry && Number(savedExpiry) > Date.now()) {
+        sessionExpires = Number(savedExpiry);
+        clearInterval(sessionInterval);
+        sessionInterval = setInterval(updateSession, 1000);
+        els.sessionBanner.classList.add('visible');
+        updateSession();
+    } else {
+        restartSessionTimer();
+    }
 } else {
-    restartSessionTimer();
+    sessionExpires = 0;
+    localStorage.removeItem('ferreteria_session_activity');
 }
 
 bindAccountForms();
 renderCategories();
 renderProducts();
 renderCart();
+document.querySelector('#productCount').textContent = String(products.length);
 
 function validateRut(rut) {
     const clean = String(rut).replace(/[^0-9kK]/g, '').toLowerCase();
